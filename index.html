@@ -1,0 +1,926 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FOURXCLOUD — AI Platform v2.5.0</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&family=Inter:wght@300;400;500;600&display=swap');
+:root{
+  --bg:#04040a;--s1:#08080f;--s2:#0d0d1a;--s3:#111122;--border:#1c1c35;
+  --cyan:#00f5ff;--magenta:#ff00c8;--purple:#8b00ff;--green:#00ff88;
+  --yellow:#ffe600;--text:#ccd6f6;--muted:#495670;--danger:#ff4466;--gold:#ffd700;
+  --gc:0 0 10px #00f5ff99,0 0 30px #00f5ff33;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+html,body{height:100%;overflow:hidden;}
+body{background:var(--bg);color:var(--text);font-family:'Inter',sans-serif;display:flex;flex-direction:column;}
+.ambient{position:fixed;inset:0;pointer-events:none;z-index:0;background:radial-gradient(ellipse 60% 40% at 20% 10%,rgba(0,245,255,0.04) 0%,transparent 70%),radial-gradient(ellipse 50% 30% at 80% 90%,rgba(139,0,255,0.05) 0%,transparent 70%),radial-gradient(ellipse 40% 50% at 90% 10%,rgba(255,0,200,0.03) 0%,transparent 60%);}
+.grid-bg{position:fixed;inset:0;pointer-events:none;z-index:0;background-image:linear-gradient(rgba(0,245,255,0.025) 1px,transparent 1px),linear-gradient(90deg,rgba(0,245,255,0.025) 1px,transparent 1px);background-size:50px 50px;}
+.scanlines{position:fixed;inset:0;pointer-events:none;z-index:9998;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,0.06) 2px,rgba(0,0,0,0.06) 4px);}
+.page{display:none;flex-direction:column;height:100vh;position:relative;z-index:10;}
+.page.active{display:flex;}
+
+/* LOADER */
+.page-loader{position:fixed;inset:0;background:var(--bg);z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;}
+.loader-logo{font-family:'Orbitron',monospace;font-size:1.7rem;font-weight:900;color:var(--cyan);text-shadow:var(--gc);letter-spacing:0.18em;}
+.loader-sub{font-family:'Share Tech Mono',monospace;font-size:0.62rem;color:var(--muted);letter-spacing:0.25em;margin-top:-6px;}
+.loader-bar-wrap{width:200px;height:3px;background:var(--border);border-radius:2px;overflow:hidden;}
+.loader-bar{height:100%;width:0;background:linear-gradient(90deg,var(--cyan),var(--purple));border-radius:2px;transition:width 0.4s ease;box-shadow:0 0 10px var(--cyan);}
+.loader-text{font-family:'Share Tech Mono',monospace;font-size:0.65rem;color:var(--muted);letter-spacing:0.12em;}
+
+/* AUTH */
+#auth-page{align-items:center;justify-content:center;padding:20px;overflow-y:auto;}
+.auth-box{width:100%;max-width:400px;background:var(--s1);border:1px solid var(--border);border-radius:20px;padding:32px 28px;position:relative;box-shadow:0 0 60px rgba(0,245,255,0.05),0 0 120px rgba(139,0,255,0.03);}
+.auth-box::before{content:'';position:absolute;inset:0;border-radius:20px;padding:1px;background:linear-gradient(135deg,rgba(0,245,255,0.25),transparent 40%,rgba(139,0,255,0.25));-webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);-webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none;}
+.auth-logo{text-align:center;margin-bottom:24px;}
+.auth-logo .icon{font-size:2.4rem;display:block;margin-bottom:8px;filter:drop-shadow(0 0 18px #00f5ff);animation:float 3s ease-in-out infinite;}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+.auth-logo h1{font-family:'Orbitron',monospace;font-size:1.4rem;font-weight:900;color:var(--cyan);text-shadow:var(--gc);letter-spacing:0.12em;}
+.auth-logo .ver{font-family:'Share Tech Mono',monospace;font-size:0.62rem;color:var(--purple);letter-spacing:0.2em;margin-top:2px;}
+.tab-switch{display:flex;background:var(--s2);border-radius:10px;padding:3px;margin-bottom:22px;border:1px solid var(--border);}
+.tab-btn{flex:1;padding:8px;border:none;background:transparent;color:var(--muted);font-family:'Orbitron',monospace;font-size:0.68rem;font-weight:700;letter-spacing:0.08em;cursor:pointer;border-radius:7px;transition:all 0.25s;}
+.tab-btn.active{background:linear-gradient(135deg,rgba(0,245,255,0.12),rgba(139,0,255,0.12));color:var(--cyan);}
+.form-group{margin-bottom:14px;}
+.form-label{display:block;font-family:'Share Tech Mono',monospace;font-size:0.66rem;color:var(--muted);letter-spacing:0.12em;margin-bottom:6px;text-transform:uppercase;}
+.form-input{width:100%;padding:10px 13px;background:var(--s2);border:1px solid var(--border);border-radius:9px;color:var(--text);font-family:'Inter',sans-serif;font-size:0.87rem;outline:none;transition:all 0.2s;}
+.form-input:focus{border-color:var(--cyan);box-shadow:0 0 0 3px rgba(0,245,255,0.08);}
+.form-input::placeholder{color:var(--muted);}
+.password-wrap{position:relative;}
+.toggle-pw{position:absolute;right:11px;top:50%;transform:translateY(-50%);background:none;border:none;color:var(--muted);cursor:pointer;font-size:0.95rem;padding:0;}
+.pw-strength{display:flex;gap:4px;margin-top:6px;}
+.pw-bar{height:3px;flex:1;border-radius:2px;background:var(--border);transition:background 0.3s;}
+.pw-bar.weak{background:var(--danger);}
+.pw-bar.medium{background:var(--yellow);}
+.pw-bar.strong{background:var(--green);}
+.pw-hint{font-size:0.66rem;color:var(--muted);margin-top:4px;font-family:'Share Tech Mono',monospace;}
+.otp-wrap{display:flex;gap:6px;justify-content:center;margin:8px 0;}
+.otp-input{width:42px;height:50px;text-align:center;font-size:1.25rem;font-family:'Orbitron',monospace;font-weight:700;background:var(--s2);border:1px solid var(--border);border-radius:9px;color:var(--cyan);outline:none;transition:all 0.2s;}
+.otp-input:focus{border-color:var(--cyan);box-shadow:0 0 0 3px rgba(0,245,255,0.12);}
+.otp-input.filled{border-color:var(--purple);}
+.btn-primary{width:100%;padding:12px;background:linear-gradient(135deg,var(--cyan),var(--purple));border:none;border-radius:9px;color:#fff;font-family:'Orbitron',monospace;font-size:0.76rem;font-weight:700;letter-spacing:0.08em;cursor:pointer;transition:all 0.2s;box-shadow:0 4px 18px rgba(0,245,255,0.22);margin-top:4px;}
+.btn-primary:hover{transform:translateY(-1px);box-shadow:0 6px 26px rgba(0,245,255,0.32);}
+.btn-primary:disabled{opacity:0.5;cursor:not-allowed;transform:none;}
+.auth-msg{padding:9px 13px;border-radius:8px;font-size:0.78rem;margin-bottom:13px;display:none;font-family:'Share Tech Mono',monospace;}
+.auth-msg.error{background:rgba(255,68,102,0.08);border:1px solid rgba(255,68,102,0.3);color:var(--danger);display:block;}
+.auth-msg.success{background:rgba(0,255,136,0.08);border:1px solid rgba(0,255,136,0.3);color:var(--green);display:block;}
+.auth-msg.info{background:rgba(0,245,255,0.08);border:1px solid rgba(0,245,255,0.3);color:var(--cyan);display:block;}
+.resend-timer{text-align:center;font-size:0.7rem;color:var(--muted);margin-top:11px;font-family:'Share Tech Mono',monospace;}
+.resend-btn{background:none;border:none;color:var(--cyan);cursor:pointer;font-family:'Share Tech Mono',monospace;font-size:0.7rem;text-decoration:underline;display:none;}
+
+/* CHAT HEADER */
+.chat-header{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;background:rgba(8,8,15,0.97);border-bottom:1px solid var(--border);backdrop-filter:blur(16px);flex-shrink:0;z-index:100;}
+.h-logo{font-family:'Orbitron',monospace;font-weight:900;font-size:0.95rem;color:var(--cyan);text-shadow:var(--gc);letter-spacing:0.1em;display:flex;align-items:center;gap:7px;}
+.h-ver{font-size:0.52rem;color:var(--purple);font-family:'Share Tech Mono',monospace;letter-spacing:0.12em;}
+.h-dot{width:6px;height:6px;background:var(--green);border-radius:50%;box-shadow:0 0 7px var(--green);animation:pulse 2s infinite;}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.4;transform:scale(.7)}}
+.h-right{display:flex;align-items:center;gap:6px;}
+.badge-free{padding:3px 8px;background:rgba(73,86,112,0.15);border:1px solid var(--muted);border-radius:20px;font-size:0.6rem;font-family:'Share Tech Mono',monospace;color:var(--muted);}
+.badge-premium{padding:3px 8px;background:linear-gradient(135deg,rgba(255,215,0,0.12),rgba(255,140,0,0.08));border:1px solid rgba(255,215,0,0.35);border-radius:20px;font-size:0.6rem;font-family:'Share Tech Mono',monospace;color:var(--gold);}
+.badge-owner{padding:3px 8px;background:linear-gradient(135deg,rgba(255,0,200,0.12),rgba(139,0,255,0.12));border:1px solid rgba(255,0,200,0.35);border-radius:20px;font-size:0.6rem;font-family:'Share Tech Mono',monospace;color:var(--magenta);}
+.icon-btn{width:34px;height:34px;background:var(--s2);border:1px solid var(--border);border-radius:8px;color:var(--muted);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:0.9rem;transition:all 0.2s;flex-shrink:0;}
+.icon-btn:hover{border-color:var(--cyan);color:var(--cyan);}
+.logout-btn{padding:5px 9px;background:transparent;border:1px solid rgba(255,68,102,0.28);border-radius:7px;color:var(--danger);font-family:'Share Tech Mono',monospace;font-size:0.6rem;cursor:pointer;transition:all 0.2s;}
+.logout-btn:hover{background:rgba(255,68,102,0.08);}
+
+/* WORD LIMIT */
+.word-limit-bar{padding:5px 14px;background:rgba(8,8,15,0.9);border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px;flex-shrink:0;}
+.wl-label{font-family:'Share Tech Mono',monospace;font-size:0.62rem;color:var(--muted);white-space:nowrap;}
+.wl-track{flex:1;height:3px;background:var(--border);border-radius:2px;overflow:hidden;}
+.wl-fill{height:100%;background:linear-gradient(90deg,var(--cyan),var(--purple));border-radius:2px;transition:width 0.4s;}
+.wl-fill.warning{background:linear-gradient(90deg,var(--yellow),var(--danger));}
+.wl-count{font-family:'Share Tech Mono',monospace;font-size:0.6rem;color:var(--muted);white-space:nowrap;}
+.upgrade-hint{font-size:0.6rem;color:var(--gold);font-family:'Share Tech Mono',monospace;cursor:pointer;white-space:nowrap;}
+.upgrade-hint:hover{text-decoration:underline;}
+
+/* AD BANNER */
+.ad-banner{background:linear-gradient(135deg,rgba(139,0,255,0.1),rgba(0,245,255,0.06));border-bottom:1px solid rgba(139,0,255,0.18);padding:7px 14px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0;animation:fadeIn 0.3s ease;}
+.ad-text{font-size:0.72rem;color:var(--muted);font-family:'Share Tech Mono',monospace;}
+.ad-text span{color:var(--cyan);}
+.ad-right{display:flex;align-items:center;gap:6px;}
+.ad-timer-wrap{font-family:'Orbitron',monospace;font-size:0.68rem;color:var(--purple);}
+.ad-close-btn{background:none;border:1px solid var(--border);border-radius:5px;color:var(--muted);cursor:pointer;font-size:0.7rem;padding:2px 6px;display:none;}
+.ad-close-btn:hover{border-color:var(--danger);color:var(--danger);}
+
+/* SIDEBAR */
+.history-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.65);z-index:199;backdrop-filter:blur(2px);}
+.history-overlay.show{display:block;}
+.history-panel{position:fixed;top:0;left:-290px;width:285px;height:100%;background:var(--s1);border-right:1px solid var(--border);z-index:200;transition:left 0.3s ease;display:flex;flex-direction:column;}
+.history-panel.open{left:0;box-shadow:4px 0 40px rgba(0,0,0,0.65);}
+.history-header{display:flex;align-items:center;justify-content:space-between;padding:14px 14px 10px;border-bottom:1px solid var(--border);}
+.history-title{font-family:'Orbitron',monospace;font-size:0.76rem;color:var(--cyan);letter-spacing:0.1em;}
+.close-history{background:none;border:none;color:var(--muted);cursor:pointer;font-size:1.1rem;}
+.new-chat-btn{margin:9px 10px 6px;padding:8px;background:linear-gradient(135deg,rgba(0,245,255,0.07),rgba(139,0,255,0.07));border:1px solid rgba(0,245,255,0.18);border-radius:9px;color:var(--cyan);font-family:'Share Tech Mono',monospace;font-size:0.7rem;cursor:pointer;transition:all 0.2s;letter-spacing:0.06em;}
+.new-chat-btn:hover{background:rgba(0,245,255,0.1);}
+.sidebar-menu{display:flex;flex-direction:column;gap:3px;padding:0 10px 8px;border-bottom:1px solid var(--border);}
+.smenu-btn{padding:8px 12px;background:transparent;border:none;border-radius:8px;color:var(--muted);font-family:'Share Tech Mono',monospace;font-size:0.7rem;cursor:pointer;transition:all 0.2s;text-align:left;letter-spacing:0.06em;display:flex;align-items:center;gap:8px;}
+.smenu-btn:hover{background:var(--s2);color:var(--text);}
+.history-list{flex:1;overflow-y:auto;padding:8px 8px 0;}
+.history-list::-webkit-scrollbar{width:3px;}
+.history-list::-webkit-scrollbar-thumb{background:var(--purple);border-radius:2px;}
+.history-item{padding:9px 11px;border-radius:8px;cursor:pointer;transition:all 0.2s;margin-bottom:3px;border:1px solid transparent;}
+.history-item:hover{background:var(--s2);border-color:var(--border);}
+.history-item.active{background:rgba(0,245,255,0.05);border-color:rgba(0,245,255,0.18);}
+.history-item-title{font-size:0.76rem;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:2px;}
+.history-item-date{font-size:0.6rem;color:var(--muted);font-family:'Share Tech Mono',monospace;}
+.history-empty{text-align:center;padding:24px 14px;color:var(--muted);font-size:0.76rem;font-family:'Share Tech Mono',monospace;}
+
+/* CHAT BODY */
+.chat-body{flex:1;overflow-y:auto;padding:18px 13px;scroll-behavior:smooth;}
+.chat-body::-webkit-scrollbar{width:3px;}
+.chat-body::-webkit-scrollbar-thumb{background:var(--purple);border-radius:2px;}
+.chat-welcome{text-align:center;padding:36px 18px 22px;animation:fadeIn 0.5s ease;}
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.chat-welcome .big-icon{font-size:3.2rem;display:block;filter:drop-shadow(0 0 18px #00f5ff);margin-bottom:12px;animation:float 3s ease-in-out infinite;}
+.chat-welcome .sub{color:var(--purple);font-family:'Share Tech Mono',monospace;font-size:0.62rem;letter-spacing:0.2em;margin-bottom:8px;}
+.chat-welcome h2{font-family:'Orbitron',monospace;font-size:1.1rem;font-weight:900;color:var(--cyan);text-shadow:var(--gc);margin-bottom:6px;letter-spacing:0.08em;}
+.chat-welcome p{color:var(--muted);font-size:0.8rem;line-height:1.6;max-width:320px;margin:0 auto 18px;}
+.chip-grid{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;}
+.chip{padding:6px 13px;background:var(--s2);border:1px solid var(--border);border-radius:18px;color:var(--text);font-size:0.74rem;cursor:pointer;transition:all 0.2s;}
+.chip:hover{border-color:var(--cyan);color:var(--cyan);background:rgba(0,245,255,0.04);}
+.msg-row{display:flex;gap:9px;margin-bottom:15px;max-width:740px;margin-left:auto;margin-right:auto;animation:fadeIn 0.3s ease;}
+.msg-row.user{flex-direction:row-reverse;}
+.av{width:29px;height:29px;border-radius:7px;display:flex;align-items:center;justify-content:center;font-family:'Orbitron',monospace;font-size:0.58rem;font-weight:700;flex-shrink:0;margin-top:2px;}
+.av.ai{background:linear-gradient(135deg,var(--purple),var(--cyan));box-shadow:0 0 9px rgba(0,245,255,0.22);color:#fff;}
+.av.usr{background:linear-gradient(135deg,var(--magenta),var(--purple));box-shadow:0 0 9px rgba(255,0,200,0.22);color:#fff;}
+.av.own{background:linear-gradient(135deg,var(--gold),#ff8c00);box-shadow:0 0 9px rgba(255,215,0,0.3);color:#000;}
+.bubble{padding:10px 13px;border-radius:13px;font-size:0.85rem;line-height:1.65;max-width:calc(100% - 42px);word-break:break-word;white-space:pre-wrap;}
+.msg-row.ai .bubble{background:var(--s2);border:1px solid var(--border);border-left:2px solid var(--cyan);color:var(--text);}
+.msg-row.user .bubble{background:linear-gradient(135deg,rgba(139,0,255,0.16),rgba(255,0,200,0.1));border:1px solid rgba(255,0,200,0.22);color:var(--text);}
+.typing-indicator{display:flex;gap:5px;padding:4px 2px;align-items:center;}
+.typing-indicator span{width:6px;height:6px;background:var(--cyan);border-radius:50%;animation:bounce 1.2s infinite;box-shadow:0 0 5px var(--cyan);}
+.typing-indicator span:nth-child(2){animation-delay:.18s;}
+.typing-indicator span:nth-child(3){animation-delay:.36s;}
+@keyframes bounce{0%,60%,100%{transform:translateY(0);opacity:.5}30%{transform:translateY(-7px);opacity:1}}
+
+/* INPUT */
+.chat-input-area{padding:9px 13px;background:rgba(8,8,15,0.97);border-top:1px solid var(--border);backdrop-filter:blur(16px);flex-shrink:0;}
+.input-row{display:flex;gap:7px;align-items:flex-end;max-width:740px;margin:0 auto;}
+.textarea-wrap{flex:1;background:var(--s2);border:1px solid var(--border);border-radius:11px;padding:8px 11px;display:flex;align-items:flex-end;gap:7px;transition:border-color 0.2s,box-shadow 0.2s;}
+.textarea-wrap:focus-within{border-color:var(--cyan);box-shadow:0 0 0 3px rgba(0,245,255,0.07);}
+#msg-input{flex:1;background:transparent;border:none;outline:none;color:var(--text);font-size:0.86rem;font-family:'Inter',sans-serif;resize:none;max-height:120px;line-height:1.55;}
+#msg-input::placeholder{color:var(--muted);}
+.send-btn{width:32px;height:32px;background:linear-gradient(135deg,var(--cyan),var(--purple));border:none;border-radius:7px;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 0 11px rgba(0,245,255,0.28);transition:all 0.2s;flex-shrink:0;}
+.send-btn:hover{transform:scale(1.08);}
+.send-btn:disabled{opacity:0.4;cursor:not-allowed;transform:none;}
+.send-btn svg{width:14px;height:14px;fill:white;}
+.input-footer{text-align:center;margin-top:4px;font-size:0.58rem;color:var(--muted);font-family:'Share Tech Mono',monospace;letter-spacing:0.08em;}
+
+/* MODAL */
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.78);z-index:500;align-items:center;justify-content:center;padding:16px;backdrop-filter:blur(5px);}
+.modal-overlay.show{display:flex;}
+.modal{background:var(--s1);border:1px solid var(--border);border-radius:18px;width:100%;max-width:420px;max-height:88vh;overflow-y:auto;position:relative;}
+.modal::-webkit-scrollbar{width:3px;}
+.modal::-webkit-scrollbar-thumb{background:var(--purple);}
+.modal-header{padding:18px 18px 0;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;background:var(--s1);z-index:1;padding-bottom:12px;border-bottom:1px solid var(--border);}
+.modal-title{font-family:'Orbitron',monospace;font-size:0.86rem;font-weight:700;color:var(--cyan);letter-spacing:0.08em;}
+.modal-close{background:none;border:none;color:var(--muted);cursor:pointer;font-size:1.2rem;line-height:1;}
+.modal-body{padding:18px;}
+
+/* PREMIUM MODAL */
+.premium-hero{text-align:center;padding:8px 0 18px;}
+.crown-icon{font-size:2.6rem;filter:drop-shadow(0 0 16px #ffd700);animation:float 3s infinite;display:block;margin-bottom:10px;}
+.premium-hero h3{font-family:'Orbitron',monospace;font-size:1.05rem;color:var(--gold);text-shadow:0 0 18px rgba(255,215,0,0.4);margin-bottom:4px;letter-spacing:0.1em;}
+.premium-hero p{font-size:0.78rem;color:var(--muted);}
+.price-tag{text-align:center;margin:14px 0;padding:14px;background:linear-gradient(135deg,rgba(255,215,0,0.07),rgba(255,140,0,0.04));border:1px solid rgba(255,215,0,0.18);border-radius:12px;}
+.price-main{font-family:'Orbitron',monospace;font-size:1.7rem;font-weight:900;color:var(--gold);}
+.price-period{font-size:0.75rem;color:var(--muted);font-family:'Share Tech Mono',monospace;}
+.benefit-list{list-style:none;margin:14px 0;display:flex;flex-direction:column;gap:7px;}
+.benefit-list li{display:flex;align-items:center;gap:9px;font-size:0.8rem;color:var(--text);}
+.benefit-list li::before{content:'✦';color:var(--gold);font-size:0.65rem;flex-shrink:0;}
+.section-title{font-family:'Share Tech Mono',monospace;font-size:0.66rem;color:var(--muted);letter-spacing:0.14em;margin-bottom:9px;text-transform:uppercase;}
+.pay-methods{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:13px;}
+.pay-method{padding:9px;background:var(--s2);border:1px solid var(--border);border-radius:9px;text-align:center;cursor:pointer;transition:all 0.2s;}
+.pay-method:hover,.pay-method.selected{border-color:var(--cyan);background:rgba(0,245,255,0.05);}
+.pm-icon{font-size:1.3rem;margin-bottom:3px;}
+.pm-name{font-family:'Orbitron',monospace;font-size:0.68rem;color:var(--text);font-weight:700;}
+.pay-info{background:rgba(0,245,255,0.04);border:1px solid rgba(0,245,255,0.13);border-radius:9px;padding:11px;margin-bottom:12px;display:none;}
+.pay-info.show{display:block;}
+.pay-info p{font-family:'Share Tech Mono',monospace;font-size:0.72rem;color:var(--muted);margin-bottom:5px;}
+.pay-acc-num{font-family:'Orbitron',monospace;font-size:1rem;color:var(--cyan);letter-spacing:0.08em;margin-bottom:2px;}
+.pay-acc-name{font-size:0.7rem;color:var(--muted);font-family:'Share Tech Mono',monospace;}
+.contact-btns{display:flex;gap:7px;margin-top:10px;}
+.btn-wa{flex:1;padding:10px;background:linear-gradient(135deg,#25d366,#128c7e);border:none;border-radius:9px;color:#fff;font-family:'Orbitron',monospace;font-size:0.68rem;font-weight:700;cursor:pointer;letter-spacing:0.06em;transition:all 0.2s;}
+.btn-wa:hover{opacity:0.9;}
+.btn-tg{flex:1;padding:10px;background:linear-gradient(135deg,#0088cc,#005f8f);border:none;border-radius:9px;color:#fff;font-family:'Orbitron',monospace;font-size:0.68rem;font-weight:700;cursor:pointer;letter-spacing:0.06em;transition:all 0.2s;}
+.btn-tg:hover{opacity:0.9;}
+
+/* ABOUT MODAL */
+.about-hero{text-align:center;padding:8px 0 16px;}
+.about-icon{font-size:2.4rem;filter:drop-shadow(0 0 14px #00f5ff);animation:float 3s infinite;display:block;margin-bottom:8px;}
+.about-hero h3{font-family:'Orbitron',monospace;font-size:1.05rem;color:var(--cyan);text-shadow:var(--gc);margin-bottom:4px;letter-spacing:0.1em;}
+.ver-badge{display:inline-block;padding:3px 10px;background:rgba(139,0,255,0.15);border:1px solid rgba(139,0,255,0.35);border-radius:18px;font-family:'Share Tech Mono',monospace;font-size:0.62rem;color:var(--purple);margin-bottom:8px;}
+.about-card{background:var(--s2);border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:10px;}
+.about-card h4{font-family:'Orbitron',monospace;font-size:0.7rem;color:var(--cyan);margin-bottom:6px;letter-spacing:0.06em;}
+.about-card p{font-size:0.78rem;color:var(--muted);line-height:1.6;}
+
+/* OWNER DASHBOARD */
+.owner-stats{display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px;margin-bottom:14px;}
+.stat-card{padding:12px 8px;background:var(--s2);border:1px solid var(--border);border-radius:10px;text-align:center;}
+.stat-val{font-family:'Orbitron',monospace;font-size:1.3rem;font-weight:900;color:var(--cyan);}
+.stat-val.gold{color:var(--gold);}
+.stat-label{font-size:0.6rem;color:var(--muted);font-family:'Share Tech Mono',monospace;margin-top:2px;}
+.owner-tabs{display:flex;gap:5px;margin-bottom:12px;}
+.otab{flex:1;padding:8px 4px;background:var(--s2);border:1px solid var(--border);border-radius:7px;color:var(--muted);font-family:'Share Tech Mono',monospace;font-size:0.62rem;cursor:pointer;transition:all 0.2s;text-align:center;letter-spacing:0.04em;}
+.otab.active{border-color:var(--magenta);color:var(--magenta);background:rgba(255,0,200,0.05);}
+.user-table{width:100%;border-collapse:collapse;}
+.user-table th{font-family:'Share Tech Mono',monospace;font-size:0.6rem;color:var(--muted);text-align:left;padding:6px 7px;border-bottom:1px solid var(--border);letter-spacing:0.06em;white-space:nowrap;}
+.user-table td{font-size:0.72rem;padding:7px;border-bottom:1px solid rgba(28,28,53,0.4);color:var(--text);vertical-align:middle;}
+.bp{padding:2px 7px;background:rgba(255,215,0,0.08);border:1px solid rgba(255,215,0,0.25);border-radius:9px;font-size:0.58rem;color:var(--gold);font-family:'Share Tech Mono',monospace;}
+.bf{padding:2px 7px;background:rgba(73,86,112,0.08);border:1px solid var(--muted);border-radius:9px;font-size:0.58rem;color:var(--muted);font-family:'Share Tech Mono',monospace;}
+.approve-btn{padding:3px 9px;background:rgba(0,255,136,0.08);border:1px solid rgba(0,255,136,0.25);border-radius:5px;color:var(--green);font-size:0.6rem;cursor:pointer;font-family:'Share Tech Mono',monospace;transition:all 0.2s;white-space:nowrap;}
+.approve-btn:hover{background:rgba(0,255,136,0.15);}
+.revoke-btn{padding:3px 9px;background:rgba(255,68,102,0.08);border:1px solid rgba(255,68,102,0.25);border-radius:5px;color:var(--danger);font-size:0.6rem;cursor:pointer;font-family:'Share Tech Mono',monospace;transition:all 0.2s;white-space:nowrap;}
+.revoke-btn:hover{background:rgba(255,68,102,0.15);}
+.empty-state{text-align:center;padding:20px;color:var(--muted);font-family:'Share Tech Mono',monospace;font-size:0.74rem;}
+
+/* TOAST */
+.toast{position:fixed;bottom:75px;left:50%;transform:translateX(-50%) translateY(18px);background:var(--s2);border:1px solid var(--border);border-radius:9px;padding:8px 16px;font-size:0.76rem;font-family:'Share Tech Mono',monospace;color:var(--text);z-index:9999;opacity:0;transition:all 0.3s;pointer-events:none;white-space:nowrap;max-width:90vw;}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+.toast.success{border-color:rgba(0,255,136,0.35);color:var(--green);}
+.toast.error{border-color:rgba(255,68,102,0.35);color:var(--danger);}
+.toast.info{border-color:rgba(0,245,255,0.35);color:var(--cyan);}
+
+@media(max-width:480px){
+  .auth-box{padding:22px 16px;}
+  .auth-logo h1{font-size:1.2rem;}
+  .otp-input{width:38px;height:46px;font-size:1.1rem;}
+  .chat-header{padding:8px 10px;}
+  .h-logo{font-size:0.82rem;}
+  .owner-stats{grid-template-columns:1fr 1fr;}
+}
+</style>
+</head>
+<body>
+<div class="ambient"></div>
+<div class="grid-bg"></div>
+<div class="scanlines"></div>
+
+<!-- LOADER -->
+<div class="page-loader" id="loader">
+  <div class="loader-logo">FOURXCLOUD</div>
+  <div class="loader-sub">AI INTELLIGENCE PLATFORM</div>
+  <div class="loader-bar-wrap"><div class="loader-bar" id="loader-bar"></div></div>
+  <div class="loader-text" id="loader-text">BOOTING SYSTEM...</div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- PREMIUM MODAL -->
+<div class="modal-overlay" id="premium-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title">⚡ UPGRADE PREMIUM</span>
+      <button class="modal-close" onclick="closeModal('premium-modal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="premium-hero">
+        <span class="crown-icon">👑</span>
+        <h3>FOURXCLOUD PREMIUM</h3>
+        <p>Akses penuh tanpa batas. Rasakan perbedaannya.</p>
+      </div>
+      <div class="price-tag">
+        <div class="price-main">Rp 25.000</div>
+        <div class="price-period">/ bulan</div>
+      </div>
+      <ul class="benefit-list">
+        <li>Pesan & kata unlimited tanpa batas harian</li>
+        <li>Prioritas respons lebih cepat & lebih pintar</li>
+        <li>Bebas iklan sepenuhnya</li>
+        <li>Riwayat chat tersimpan permanen</li>
+        <li>Akses semua fitur eksklusif masa depan</li>
+      </ul>
+      <div class="section-title">Pilih Metode Pembayaran</div>
+      <div class="pay-methods">
+        <div class="pay-method" onclick="selectPay('qris',this)"><div class="pm-icon">📱</div><div class="pm-name">QRIS</div></div>
+        <div class="pay-method" onclick="selectPay('dana',this)"><div class="pm-icon">💙</div><div class="pm-name">DANA</div></div>
+        <div class="pay-method" onclick="selectPay('ovo',this)"><div class="pm-icon">💜</div><div class="pm-name">OVO</div></div>
+        <div class="pay-method" onclick="selectPay('gopay',this)"><div class="pm-icon">💚</div><div class="pm-name">GoPay</div></div>
+      </div>
+      <div class="pay-info" id="pay-info">
+        <p id="pay-label">Transfer ke:</p>
+        <div class="pay-acc-num" id="pay-num">—</div>
+        <div class="pay-acc-name" id="pay-name">—</div>
+        <p style="font-size:0.68rem;color:var(--muted);margin-top:9px;">Setelah transfer, hubungi owner untuk konfirmasi aktivasi:</p>
+      </div>
+      <div class="contact-btns">
+        <button class="btn-wa" onclick="contactOwner('wa')">📱 WhatsApp</button>
+        <button class="btn-tg" onclick="contactOwner('tg')">✈️ Telegram</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ABOUT MODAL -->
+<div class="modal-overlay" id="about-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title">ℹ️ TENTANG</span>
+      <button class="modal-close" onclick="closeModal('about-modal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="about-hero">
+        <span class="about-icon">⬡</span>
+        <h3>FOURXCLOUD</h3>
+        <div class="ver-badge">v2.5.0 BETA</div>
+        <p style="font-size:0.78rem;color:var(--muted);line-height:1.6;">Platform AI generasi berikutnya untuk produktivitas dan kreativitas kamu.</p>
+      </div>
+      <div class="about-card">
+        <h4>🤖 TEKNOLOGI</h4>
+        <p>Ditenagai Claude AI dari Anthropic — salah satu model bahasa paling canggih di dunia, dipadukan infrastruktur FOURXCLOUD yang aman.</p>
+      </div>
+      <div class="about-card">
+        <h4>👨‍💻 PEMBUAT</h4>
+        <p>Dibuat dan dikembangkan oleh <strong style="color:var(--cyan)">FOURXCLOUD TEAM</strong>. Platform ini terus diperbarui untuk pengalaman AI terbaik.</p>
+      </div>
+      <div class="about-card">
+        <h4>📞 KONTAK OWNER</h4>
+        <div class="contact-btns" style="margin-top:8px;">
+          <button class="btn-wa" onclick="contactOwner('wa')">📱 WhatsApp</button>
+          <button class="btn-tg" onclick="contactOwner('tg')">✈️ Telegram</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- OWNER DASHBOARD -->
+<div class="modal-overlay" id="owner-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title" style="color:var(--magenta)">🛡️ OWNER DASHBOARD</span>
+      <button class="modal-close" onclick="closeModal('owner-modal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="owner-stats">
+        <div class="stat-card"><div class="stat-val" id="st-total">—</div><div class="stat-label">TOTAL USER</div></div>
+        <div class="stat-card"><div class="stat-val gold" id="st-prem">—</div><div class="stat-label">PREMIUM</div></div>
+        <div class="stat-card"><div class="stat-val" style="color:var(--muted)" id="st-free">—</div><div class="stat-label">FREE</div></div>
+      </div>
+      <div class="owner-tabs">
+        <button class="otab active" onclick="ownerTab('all',this)">SEMUA</button>
+        <button class="otab" onclick="ownerTab('premium',this)">PREMIUM</button>
+        <button class="otab" onclick="ownerTab('free',this)">FREE</button>
+      </div>
+      <div id="owner-list"><div class="empty-state">Loading...</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- AUTH PAGE -->
+<div class="page" id="auth-page">
+  <div class="auth-box">
+    <div class="auth-logo">
+      <span class="icon">⬡</span>
+      <h1>FOURXCLOUD</h1>
+      <div class="ver">v2.5.0 BETA — AI PLATFORM</div>
+    </div>
+    <div class="tab-switch">
+      <button class="tab-btn active" id="tab-login" onclick="switchTab('login')">LOGIN</button>
+      <button class="tab-btn" id="tab-register" onclick="switchTab('register')">DAFTAR</button>
+    </div>
+    <div id="auth-msg" class="auth-msg"></div>
+    <div id="form-login">
+      <div class="form-group">
+        <label class="form-label">EMAIL</label>
+        <input type="email" class="form-input" id="login-email" placeholder="email@domain.com" autocomplete="email">
+      </div>
+      <div class="form-group">
+        <label class="form-label">PASSWORD</label>
+        <div class="password-wrap">
+          <input type="password" class="form-input" id="login-pw" placeholder="Min. 8 karakter" style="padding-right:38px" autocomplete="current-password">
+          <button class="toggle-pw" onclick="togglePw('login-pw',this)">👁</button>
+        </div>
+      </div>
+      <button class="btn-primary" id="login-btn" onclick="doLogin()">MASUK</button>
+    </div>
+    <div id="form-register" style="display:none">
+      <div class="form-group">
+        <label class="form-label">EMAIL</label>
+        <input type="email" class="form-input" id="reg-email" placeholder="email@domain.com" autocomplete="email">
+      </div>
+      <div class="form-group">
+        <label class="form-label">PASSWORD</label>
+        <div class="password-wrap">
+          <input type="password" class="form-input" id="reg-pw" placeholder="Min. 8 karakter" style="padding-right:38px" oninput="checkPwStrength(this.value)" autocomplete="new-password">
+          <button class="toggle-pw" onclick="togglePw('reg-pw',this)">👁</button>
+        </div>
+        <div class="pw-strength"><div class="pw-bar" id="bar1"></div><div class="pw-bar" id="bar2"></div><div class="pw-bar" id="bar3"></div><div class="pw-bar" id="bar4"></div></div>
+        <div class="pw-hint" id="pw-hint">Masukkan password</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">KONFIRMASI PASSWORD</label>
+        <div class="password-wrap">
+          <input type="password" class="form-input" id="reg-pw2" placeholder="Ulangi password" style="padding-right:38px" autocomplete="new-password">
+          <button class="toggle-pw" onclick="togglePw('reg-pw2',this)">👁</button>
+        </div>
+      </div>
+      <button class="btn-primary" id="reg-btn" onclick="doRegister()">DAFTAR SEKARANG</button>
+    </div>
+    <div id="form-otp" style="display:none">
+      <p style="font-size:.78rem;color:var(--muted);margin-bottom:16px;text-align:center;line-height:1.6;">Kode OTP dikirim ke<br><strong id="otp-email-show" style="color:var(--cyan)"></strong></p>
+      <div class="form-group">
+        <label class="form-label" style="text-align:center;display:block;margin-bottom:10px;">KODE OTP 6 DIGIT</label>
+        <div class="otp-wrap">
+          <input type="text" maxlength="1" class="otp-input" id="o1">
+          <input type="text" maxlength="1" class="otp-input" id="o2">
+          <input type="text" maxlength="1" class="otp-input" id="o3">
+          <input type="text" maxlength="1" class="otp-input" id="o4">
+          <input type="text" maxlength="1" class="otp-input" id="o5">
+          <input type="text" maxlength="1" class="otp-input" id="o6">
+        </div>
+      </div>
+      <button class="btn-primary" id="otp-btn" onclick="doVerifyOTP()">VERIFIKASI</button>
+      <div class="resend-timer" id="resend-area">Kirim ulang dalam <span id="timer-count">60</span>s &nbsp;<button class="resend-btn" id="resend-btn" onclick="doResend()">Kirim Ulang</button></div>
+    </div>
+  </div>
+</div>
+
+<!-- CHAT PAGE -->
+<div class="page" id="chat-page">
+  <div class="history-overlay" id="hist-overlay" onclick="closeHistory()"></div>
+  <div class="history-panel" id="hist-panel">
+    <div class="history-header">
+      <span class="history-title">⬡ FOURXCLOUD</span>
+      <button class="close-history" onclick="closeHistory()">✕</button>
+    </div>
+    <button class="new-chat-btn" onclick="newChat()">＋ &nbsp;CHAT BARU</button>
+    <div class="sidebar-menu">
+      <button class="smenu-btn" onclick="openModal('premium-modal');closeHistory()">👑 &nbsp;Upgrade Premium</button>
+      <button class="smenu-btn" onclick="openModal('about-modal');closeHistory()">ℹ️ &nbsp;Tentang FOURXCLOUD</button>
+      <button class="smenu-btn" id="owner-menu-btn" onclick="openOwnerDash();closeHistory()" style="display:none;color:var(--magenta)">🛡️ &nbsp;Owner Dashboard</button>
+    </div>
+    <div style="padding:8px 14px 4px;font-family:'Share Tech Mono',monospace;font-size:0.6rem;color:var(--muted);letter-spacing:0.1em;">RIWAYAT CHAT</div>
+    <div class="history-list" id="history-list"><div class="history-empty">Belum ada riwayat</div></div>
+  </div>
+
+  <div class="chat-header">
+    <div style="display:flex;align-items:center;gap:7px;">
+      <button class="icon-btn" onclick="openHistory()">☰</button>
+      <div class="h-logo"><div class="h-dot"></div>FOURXCLOUD<span class="h-ver">v2.5.0β</span></div>
+    </div>
+    <div class="h-right">
+      <div id="plan-badge" class="badge-free">FREE</div>
+      <button class="icon-btn" onclick="openModal('premium-modal')" title="Premium">👑</button>
+      <button class="icon-btn" id="owner-dash-btn" onclick="openOwnerDash()" title="Owner" style="display:none;">🛡️</button>
+      <button class="logout-btn" onclick="doLogout()">LOGOUT</button>
+    </div>
+  </div>
+
+  <div class="word-limit-bar" id="word-bar">
+    <span class="wl-label">KATA/HARI</span>
+    <div class="wl-track"><div class="wl-fill" id="wl-fill" style="width:0%"></div></div>
+    <span class="wl-count" id="wl-count">0 / 10.000</span>
+    <span class="upgrade-hint" onclick="openModal('premium-modal')">⚡ UPGRADE</span>
+  </div>
+
+  <div class="ad-banner" id="ad-banner" style="display:none;">
+    <div class="ad-text">💡 Upgrade ke <span>FOURXCLOUD PREMIUM</span> — Unlimited & bebas iklan!</div>
+    <div class="ad-right">
+      <div class="ad-timer-wrap" id="ad-timer">5</div>
+      <button class="ad-close-btn" id="ad-close-btn" onclick="closeAd()">TUTUP</button>
+    </div>
+  </div>
+
+  <div class="chat-body" id="chat-body"></div>
+
+  <div class="chat-input-area">
+    <div class="input-row">
+      <div class="textarea-wrap">
+        <textarea id="msg-input" rows="1" placeholder="Ketik pesan... (Enter kirim)"></textarea>
+        <button class="send-btn" id="send-btn" onclick="sendMsg()">
+          <svg viewBox="0 0 24 24"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="input-footer">FOURXCLOUD v2.5.0 BETA &nbsp;·&nbsp; POWERED BY CLAUDE AI &nbsp;·&nbsp; ENCRYPTED</div>
+  </div>
+</div>
+
+<script>
+// ===== CONFIG =====
+const SUPABASE_URL = 'https://lecxdzizlmmffndygbrm.supabase.co';
+const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxlY3hkeml6bG1tZmZuZHlnYnJtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODI2MTE1NjUsImV4cCI6MjA5ODE4NzU2NX0.ehgNcOBRRiJ123ZmE7CnCLo3Gr3loB251DTESA56u9A';
+
+// ===== OWNER & PAYMENT CONFIG — GANTI SESUAI DATA KAMU =====
+const OWNER_EMAIL = 'fourstoree44@gmail.com';
+const WA_NUMBER   = '6281234567890';   // Ganti nomor WA kamu (format: 62xxx)
+const TG_USERNAME = 'yourtelegram';    // Ganti username Telegram kamu
+const PAY_INFO = {
+  qris:  { label:'QRIS — Hubungi owner untuk QR Code', num:'Hubungi owner untuk mendapatkan QRIS', name:'FOURXCLOUD' },
+  dana:  { label:'Transfer DANA ke:', num:'08xxxxxxxxxx', name:'a.n. FOURXCLOUD' },
+  ovo:   { label:'Transfer OVO ke:',  num:'08xxxxxxxxxx', name:'a.n. FOURXCLOUD' },
+  gopay: { label:'Transfer GoPay ke:',num:'08xxxxxxxxxx', name:'a.n. FOURXCLOUD' }
+};
+const WORD_LIMIT = 10000;
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+let currentUser = null;
+let userPlan = 'free';
+let messages = [];
+let currentSessionId = null;
+let isTyping = false;
+let timerInterval = null;
+let wordsToday = 0;
+let adShown = false;
+let adInterval = null;
+let msgCount = 0;
+let ownerTabCurrent = 'all';
+
+// ===== LOADER =====
+async function bootLoader(){
+  const bar=document.getElementById('loader-bar'), txt=document.getElementById('loader-text');
+  const steps=[[20,'INITIALIZING...'],[45,'CONNECTING DATABASE...'],[75,'LOADING AI ENGINE...'],[100,'SYSTEM READY ✓']];
+  for(const [w,t] of steps){ bar.style.width=w+'%'; txt.textContent=t; await delay(380); }
+  await delay(280);
+  const l=document.getElementById('loader');
+  l.style.transition='opacity 0.4s'; l.style.opacity='0';
+  await delay(420); l.style.display='none';
+}
+const delay = ms => new Promise(r=>setTimeout(r,ms));
+
+// ===== INIT =====
+async function init(){
+  bootLoader();
+  await delay(1500);
+  const {data:{session}} = await sb.auth.getSession();
+  if(session?.user){ currentUser=session.user; await loadUserPlan(); showChatPage(); }
+  else showPage('auth-page');
+  setupOTPInputs();
+  const inp=document.getElementById('msg-input');
+  inp.addEventListener('input',()=>{ inp.style.height='auto'; inp.style.height=Math.min(inp.scrollHeight,120)+'px'; });
+  inp.addEventListener('keydown',e=>{ if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendMsg();} });
+  showWelcome();
+}
+
+async function loadUserPlan(){
+  if(!currentUser) return;
+  if(currentUser.email===OWNER_EMAIL){ userPlan='owner'; return; }
+  try{
+    const {data} = await sb.from('user_plans').select('plan,expires_at').eq('user_id',currentUser.id).maybeSingle();
+    if(data?.plan==='premium'){
+      userPlan = data.expires_at && new Date(data.expires_at)<new Date() ? 'free' : 'premium';
+    } else userPlan='free';
+  } catch{ userPlan='free'; }
+  if(userPlan==='free'){
+    const key='fxc_w_'+currentUser.id+'_'+new Date().toDateString();
+    wordsToday = parseInt(localStorage.getItem(key)||'0');
+  }
+}
+
+function showPage(id){ document.querySelectorAll('.page').forEach(p=>p.classList.remove('active')); document.getElementById(id).classList.add('active'); }
+
+function showChatPage(){
+  showPage('chat-page');
+  const badge=document.getElementById('plan-badge');
+  if(userPlan==='owner'){
+    badge.className='badge-owner'; badge.textContent='OWNER 🛡️';
+    document.getElementById('owner-dash-btn').style.display='';
+    document.getElementById('owner-menu-btn').style.display='';
+    document.getElementById('word-bar').style.display='none';
+  } else if(userPlan==='premium'){
+    badge.className='badge-premium'; badge.textContent='PREMIUM ✦';
+    document.getElementById('word-bar').style.display='none';
+  } else {
+    badge.className='badge-free'; badge.textContent='FREE';
+    updateWordBar();
+  }
+  loadHistory();
+}
+
+// ===== WORD LIMIT =====
+function countWords(t){ return t.trim().split(/\s+/).filter(Boolean).length; }
+function updateWordBar(){
+  const pct=Math.min((wordsToday/WORD_LIMIT)*100,100);
+  const f=document.getElementById('wl-fill');
+  f.style.width=pct+'%'; f.className='wl-fill'+(pct>=80?' warning':'');
+  document.getElementById('wl-count').textContent=wordsToday.toLocaleString()+' / '+WORD_LIMIT.toLocaleString();
+}
+function saveWords(){
+  if(!currentUser) return;
+  localStorage.setItem('fxc_w_'+currentUser.id+'_'+new Date().toDateString(), wordsToday.toString());
+}
+
+// ===== AD SYSTEM =====
+function triggerAd(){
+  if(userPlan!=='free'||adShown) return;
+  adShown=true;
+  const banner=document.getElementById('ad-banner');
+  banner.style.display='';
+  let t=5;
+  document.getElementById('ad-timer').textContent=t;
+  document.getElementById('ad-close-btn').style.display='none';
+  clearInterval(adInterval);
+  adInterval=setInterval(()=>{
+    t--; document.getElementById('ad-timer').textContent=t;
+    if(t<=0){ clearInterval(adInterval); document.getElementById('ad-timer').textContent=''; document.getElementById('ad-close-btn').style.display=''; }
+  },1000);
+}
+function closeAd(){ document.getElementById('ad-banner').style.display='none'; adShown=false; }
+
+// ===== AUTH =====
+function showAuthMsg(msg,type='error'){ const e=document.getElementById('auth-msg'); e.textContent=msg; e.className='auth-msg '+type; }
+function clearAuthMsg(){ const e=document.getElementById('auth-msg'); e.className='auth-msg'; e.textContent=''; }
+function switchTab(tab){
+  ['login','register'].forEach(t=>{ document.getElementById('tab-'+t).classList.toggle('active',t===tab); document.getElementById('form-'+t).style.display=t===tab?'':'none'; });
+  document.getElementById('form-otp').style.display='none';
+  clearAuthMsg();
+}
+
+async function doLogin(){
+  const email=document.getElementById('login-email').value.trim(), pw=document.getElementById('login-pw').value;
+  clearAuthMsg();
+  if(!email||!pw) return showAuthMsg('Isi email dan password!');
+  if(pw.length<8) return showAuthMsg('Password minimal 8 karakter!');
+  const btn=document.getElementById('login-btn'); btn.disabled=true; btn.textContent='MEMPROSES...';
+  const {data,error}=await sb.auth.signInWithPassword({email,password:pw});
+  if(error){ showAuthMsg(error.message==='Invalid login credentials'?'Email atau password salah.':error.message); btn.disabled=false; btn.textContent='MASUK'; return; }
+  currentUser=data.user; await loadUserPlan();
+  showToast('Login berhasil! 🚀','success'); await delay(400); showChatPage();
+}
+
+async function doRegister(){
+  const email=document.getElementById('reg-email').value.trim(), pw=document.getElementById('reg-pw').value, pw2=document.getElementById('reg-pw2').value;
+  clearAuthMsg();
+  if(!email||!pw||!pw2) return showAuthMsg('Semua field wajib diisi!');
+  if(pw.length<8) return showAuthMsg('Password minimal 8 karakter!');
+  if(pw!==pw2) return showAuthMsg('Konfirmasi password tidak cocok!');
+  const btn=document.getElementById('reg-btn'); btn.disabled=true; btn.textContent='MENGIRIM OTP...';
+  window._regPw=pw;
+  const {error}=await sb.auth.signInWithOtp({email,options:{shouldCreateUser:true}});
+  if(error){ showAuthMsg(error.message); btn.disabled=false; btn.textContent='DAFTAR SEKARANG'; return; }
+  document.getElementById('otp-email-show').textContent=email;
+  document.getElementById('form-register').style.display='none';
+  document.getElementById('form-otp').style.display='';
+  showAuthMsg('Kode OTP 6 digit dikirim ke email kamu!','info');
+  startTimer();
+}
+
+async function doVerifyOTP(){
+  const code=['o1','o2','o3','o4','o5','o6'].map(id=>document.getElementById(id).value).join('');
+  const email=document.getElementById('reg-email').value.trim();
+  clearAuthMsg();
+  if(code.length<6) return showAuthMsg('Masukkan 6 digit OTP!');
+  const btn=document.getElementById('otp-btn'); btn.disabled=true; btn.textContent='VERIFIKASI...';
+  const {data,error}=await sb.auth.verifyOtp({email,token:code,type:'email'});
+  if(error){ showAuthMsg('Kode OTP salah atau kadaluarsa.'); btn.disabled=false; btn.textContent='VERIFIKASI'; return; }
+  currentUser=data.user;
+  if(window._regPw){ await sb.auth.updateUser({password:window._regPw}); window._regPw=null; }
+  await loadUserPlan();
+  showToast('Akun terverifikasi! 🎉','success'); await delay(500); showChatPage();
+}
+
+async function doResend(){
+  const email=document.getElementById('reg-email').value.trim();
+  const {error}=await sb.auth.signInWithOtp({email,options:{shouldCreateUser:true}});
+  if(!error){showAuthMsg('OTP baru dikirim!','info');startTimer();}
+  else showAuthMsg('Gagal kirim ulang.');
+}
+
+async function doLogout(){
+  await sb.auth.signOut();
+  currentUser=null; userPlan='free'; messages=[]; currentSessionId=null; wordsToday=0; adShown=false; msgCount=0;
+  document.getElementById('word-bar').style.display='';
+  document.getElementById('ad-banner').style.display='none';
+  document.getElementById('owner-dash-btn').style.display='none';
+  document.getElementById('owner-menu-btn').style.display='none';
+  showPage('auth-page'); switchTab('login'); clearAuthMsg();
+  showWelcome();
+}
+
+// ===== OTP =====
+function setupOTPInputs(){
+  const ids=['o1','o2','o3','o4','o5','o6'];
+  ids.forEach((id,i)=>{
+    const el=document.getElementById(id);
+    el.addEventListener('input',()=>{ el.value=el.value.replace(/\D/g,''); if(el.value){el.classList.add('filled');if(i<5)document.getElementById(ids[i+1]).focus();}else el.classList.remove('filled'); });
+    el.addEventListener('keydown',e=>{ if(e.key==='Backspace'&&!el.value&&i>0)document.getElementById(ids[i-1]).focus(); });
+    el.addEventListener('paste',e=>{ e.preventDefault(); const p=(e.clipboardData||window.clipboardData).getData('text').replace(/\D/g,'').slice(0,6); p.split('').forEach((c,j)=>{ if(j<6){document.getElementById(ids[j]).value=c;document.getElementById(ids[j]).classList.add('filled');} }); if(p.length===6)doVerifyOTP(); });
+  });
+}
+function startTimer(){
+  clearInterval(timerInterval); let t=60;
+  document.getElementById('timer-count').textContent=t;
+  document.getElementById('resend-btn').style.display='none';
+  timerInterval=setInterval(()=>{ t--; document.getElementById('timer-count').textContent=t; if(t<=0){ clearInterval(timerInterval); document.getElementById('resend-btn').style.display='inline'; document.getElementById('timer-count').textContent=''; } },1000);
+}
+function togglePw(id,btn){ const el=document.getElementById(id); el.type=el.type==='password'?'text':'password'; btn.textContent=el.type==='password'?'👁':'🙈'; }
+function checkPwStrength(pw){
+  const bars=['bar1','bar2','bar3','bar4'], hint=document.getElementById('pw-hint');
+  bars.forEach(b=>{document.getElementById(b).className='pw-bar';});
+  if(!pw){hint.textContent='Masukkan password';return;}
+  if(pw.length<8){hint.textContent='Terlalu pendek (min. 8 karakter)';document.getElementById('bar1').classList.add('weak');return;}
+  let s=0; if(pw.length>=8)s++; if(/[A-Z]/.test(pw))s++; if(/[0-9]/.test(pw))s++; if(/[^A-Za-z0-9]/.test(pw))s++;
+  const cls=s<=1?'weak':s===2?'medium':'strong';
+  for(let i=0;i<s;i++)document.getElementById(bars[i]).classList.add(cls);
+  hint.textContent='Kekuatan: '+(['','Lemah','Sedang','Kuat','Sangat Kuat'][s]||'');
+  hint.style.color=cls==='weak'?'var(--danger)':cls==='medium'?'var(--yellow)':'var(--green)';
+}
+
+// ===== CHAT =====
+function escHtml(t){ return t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\n/g,'<br>'); }
+
+function showWelcome(){
+  document.getElementById('chat-body').innerHTML=`<div class="chat-welcome" id="chat-welcome">
+    <span class="big-icon">⬡</span>
+    <div class="sub">FOURXCLOUD AI PLATFORM</div>
+    <h2>Halo, apa yang bisa saya bantu?</h2>
+    <p>Tanyakan apa saja — coding, sains, bisnis, kreasi, atau sekadar ngobrol santai.</p>
+    <div class="chip-grid">
+      <div class="chip" onclick="sendChip('Siapa kamu?')">Siapa kamu?</div>
+      <div class="chip" onclick="sendChip('Buatkan landing page HTML yang keren')">Buat HTML</div>
+      <div class="chip" onclick="sendChip('Jelaskan cara kerja AI secara sederhana')">Cara kerja AI</div>
+      <div class="chip" onclick="sendChip('Bantu saya belajar Python dari nol')">Belajar Python</div>
+      <div class="chip" onclick="sendChip('Ceritakan fakta menarik tentang alam semesta')">Fakta menarik</div>
+      <div class="chip" onclick="sendChip('Ide bisnis online yang menguntungkan')">Ide bisnis</div>
+    </div>
+  </div>`;
+}
+
+function sendChip(t){ document.getElementById('msg-input').value=t; sendMsg(); }
+
+function appendMsg(role,content,loading=false){
+  const w=document.getElementById('chat-welcome'); if(w)w.remove();
+  const row=document.createElement('div'); row.className=`msg-row ${role}`;
+  const avClass = role==='ai'?'ai': userPlan==='owner'?'own':'usr';
+  const avText  = role==='ai'?'AI': userPlan==='owner'?'👑':'U';
+  row.innerHTML=`<div class="av ${avClass}">${avText}</div><div class="bubble"${loading?' id="typing-bubble"':''}>${loading?'<div class="typing-indicator"><span></span><span></span><span></span></div>':escHtml(content)}</div>`;
+  document.getElementById('chat-body').appendChild(row);
+  document.getElementById('chat-body').scrollTop=9999;
+  return row;
+}
+
+async function sendMsg(){
+  const input=document.getElementById('msg-input');
+  const text=input.value.trim();
+  if(!text||isTyping) return;
+
+  if(userPlan==='free'){
+    const wc=countWords(text);
+    if(wordsToday+wc>WORD_LIMIT){
+      showToast('Batas 10.000 kata/hari! Upgrade Premium ⚡','error');
+      openModal('premium-modal'); return;
+    }
+  }
+
+  isTyping=true; document.getElementById('send-btn').disabled=true;
+  input.value=''; input.style.height='auto';
+  appendMsg('user',text);
+  messages.push({role:'user',content:text});
+  const loadEl=appendMsg('ai','',true);
+  msgCount++;
+  if(userPlan==='free'&&msgCount%5===0) triggerAd();
+
+  try{
+    const sysPrompt = userPlan==='owner'
+      ? 'Kamu adalah FOURXCLOUD AI — asisten AI milik owner platform ini. Owner adalah developer dan admin platform FOURXCLOUD. Berikan respons sangat detail, mendalam, dan teknis jika diminta. Tidak ada batasan topik untuk owner. Jawab dalam bahasa Indonesia yang natural dan profesional. Untuk kode berikan solusi produksi-ready yang optimal.'
+      : userPlan==='premium'
+      ? 'Kamu adalah FOURXCLOUD AI Premium — asisten AI canggih yang sangat helpful dan detail. Jawab dalam bahasa Indonesia yang natural dan profesional. Berikan jawaban yang mendalam dan komprehensif. Untuk kode berikan solusi bersih dan teroptimasi. Selalu berikan respons berkualitas tinggi.'
+      : 'Kamu adalah FOURXCLOUD AI — asisten AI yang helpful dan ramah. Jawab dalam bahasa Indonesia yang natural. Berikan jawaban yang berguna dan informatif. Untuk kode berikan solusi yang bersih dan lengkap.';
+
+    const res=await fetch('https://api.anthropic.com/v1/messages',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({model:'claude-sonnet-4-6',max_tokens:1000,system:sysPrompt,messages})
+    });
+    const data=await res.json();
+    const reply=data.content?.[0]?.text||'Terjadi kesalahan pada sistem.';
+    loadEl.remove(); appendMsg('ai',reply);
+    messages.push({role:'assistant',content:reply});
+    if(userPlan==='free'){ wordsToday+=countWords(text)+countWords(reply); updateWordBar(); saveWords(); }
+    await saveSession(text,reply);
+  } catch {
+    loadEl.remove(); appendMsg('ai','Koneksi terputus. Periksa internet kamu.');
+  }
+  isTyping=false; document.getElementById('send-btn').disabled=false; input.focus();
+}
+
+// ===== HISTORY =====
+async function saveSession(userMsg){
+  if(!currentUser) return;
+  try{
+    if(!currentSessionId){
+      const title=userMsg.slice(0,48)+(userMsg.length>48?'...':'');
+      const {data,error}=await sb.from('chat_sessions').insert({user_id:currentUser.id,title,messages:JSON.stringify(messages)}).select().single();
+      if(!error&&data){currentSessionId=data.id;loadHistory();}
+    } else {
+      await sb.from('chat_sessions').update({messages:JSON.stringify(messages),updated_at:new Date().toISOString()}).eq('id',currentSessionId);
+    }
+  } catch{}
+}
+
+async function loadHistory(){
+  if(!currentUser) return;
+  try{
+    const {data}=await sb.from('chat_sessions').select('id,title,created_at').eq('user_id',currentUser.id).order('created_at',{ascending:false}).limit(30);
+    const list=document.getElementById('history-list');
+    if(!data||!data.length){list.innerHTML='<div class="history-empty">Belum ada riwayat</div>';return;}
+    list.innerHTML=data.map(s=>`<div class="history-item${s.id===currentSessionId?' active':''}" onclick="loadSession('${s.id}')"><div class="history-item-title">💬 ${escHtml(s.title)}</div><div class="history-item-date">${new Date(s.created_at).toLocaleDateString('id-ID',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</div></div>`).join('');
+  } catch{}
+}
+
+async function loadSession(id){
+  try{
+    const {data}=await sb.from('chat_sessions').select('*').eq('id',id).single();
+    if(!data) return;
+    currentSessionId=id; messages=JSON.parse(data.messages);
+    document.getElementById('chat-body').innerHTML='';
+    messages.forEach(m=>appendMsg(m.role==='user'?'user':'ai',m.content));
+    closeHistory(); loadHistory();
+  } catch{}
+}
+
+function newChat(){ currentSessionId=null; messages=[]; msgCount=0; adShown=false; closeAd(); showWelcome(); closeHistory(); }
+function openHistory(){ document.getElementById('hist-panel').classList.add('open'); document.getElementById('hist-overlay').classList.add('show'); }
+function closeHistory(){ document.getElementById('hist-panel').classList.remove('open'); document.getElementById('hist-overlay').classList.remove('show'); }
+
+// ===== PAYMENT =====
+function selectPay(method,el){
+  document.querySelectorAll('.pay-method').forEach(m=>m.classList.remove('selected'));
+  el.classList.add('selected');
+  const d=PAY_INFO[method];
+  document.getElementById('pay-label').textContent=d.label;
+  document.getElementById('pay-num').textContent=d.num;
+  document.getElementById('pay-name').textContent=d.name;
+  document.getElementById('pay-info').classList.add('show');
+}
+
+function contactOwner(type){
+  const msg=encodeURIComponent(`Halo, saya ingin berlangganan FOURXCLOUD Premium.\nEmail: ${currentUser?.email||'-'}`);
+  if(type==='wa') window.open(`https://wa.me/${WA_NUMBER}?text=${msg}`,'_blank');
+  else window.open(`https://t.me/${TG_USERNAME}?text=${msg}`,'_blank');
+}
+
+// ===== OWNER DASHBOARD =====
+async function openOwnerDash(){
+  if(userPlan!=='owner'){ showToast('Akses ditolak!','error'); return; }
+  openModal('owner-modal');
+  await loadOwnerData('all');
+}
+
+async function ownerTab(tab,btn){
+  ownerTabCurrent=tab;
+  document.querySelectorAll('.otab').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  await loadOwnerData(tab);
+}
+
+async function loadOwnerData(tab){
+  const list=document.getElementById('owner-list');
+  list.innerHTML='<div class="empty-state">Loading...</div>';
+  try{
+    let q=sb.from('user_plans').select('*');
+    if(tab==='premium') q=q.eq('plan','premium');
+    else if(tab==='free') q=q.eq('plan','free');
+    const {data:plans,error}=await q.order('created_at',{ascending:false}).limit(50);
+
+    const {count:total}=await sb.from('user_plans').select('*',{count:'exact',head:true});
+    const {count:prem}=await sb.from('user_plans').select('*',{count:'exact',head:true}).eq('plan','premium');
+    document.getElementById('st-total').textContent=total||0;
+    document.getElementById('st-prem').textContent=prem||0;
+    document.getElementById('st-free').textContent=(total||0)-(prem||0);
+
+    if(error||!plans||!plans.length){ list.innerHTML='<div class="empty-state">Tidak ada data</div>'; return; }
+    list.innerHTML=`<table class="user-table"><thead><tr><th>USER ID</th><th>STATUS</th><th>EXPIRED</th><th>AKSI</th></tr></thead><tbody>${
+      plans.map(p=>`<tr>
+        <td style="font-family:'Share Tech Mono',monospace;font-size:0.64rem;color:var(--muted);">${p.user_id.slice(0,14)}...</td>
+        <td><span class="${p.plan==='premium'?'bp':'bf'}">${(p.plan||'free').toUpperCase()}</span></td>
+        <td style="font-size:0.66rem;color:var(--muted);font-family:'Share Tech Mono',monospace;">${p.expires_at?new Date(p.expires_at).toLocaleDateString('id-ID'):'-'}</td>
+        <td>${p.plan==='premium'
+          ?`<button class="revoke-btn" onclick="setPlan('${p.user_id}','free')">CABUT</button>`
+          :`<button class="approve-btn" onclick="setPlan('${p.user_id}','premium')">AKTIFKAN</button>`}</td>
+      </tr>`).join('')
+    }</tbody></table>`;
+  } catch(e){
+    list.innerHTML='<div class="empty-state" style="color:var(--danger)">Gagal load. Pastikan tabel user_plans sudah dibuat.</div>';
+  }
+}
+
+async function setPlan(userId,plan){
+  try{
+    const expires=plan==='premium'?new Date(Date.now()+30*24*60*60*1000).toISOString():null;
+    await sb.from('user_plans').upsert({user_id:userId,plan,expires_at:expires,updated_at:new Date().toISOString()},{onConflict:'user_id'});
+    showToast(plan==='premium'?'Premium diaktifkan ✦':'Premium dicabut',plan==='premium'?'success':'');
+    await loadOwnerData(ownerTabCurrent);
+  } catch{ showToast('Gagal update.','error'); }
+}
+
+// ===== MODAL =====
+function openModal(id){ document.getElementById(id).classList.add('show'); }
+function closeModal(id){ document.getElementById(id).classList.remove('show'); }
+document.addEventListener('click',e=>{ if(e.target.classList.contains('modal-overlay'))e.target.classList.remove('show'); });
+
+// ===== TOAST =====
+let toastTimeout;
+function showToast(msg,type=''){
+  clearTimeout(toastTimeout);
+  const t=document.getElementById('toast');
+  t.textContent=msg; t.className='toast show '+(type||'');
+  toastTimeout=setTimeout(()=>{ t.className='toast'; },3000);
+}
+
+init();
+</script>
+</body>
+</html>
